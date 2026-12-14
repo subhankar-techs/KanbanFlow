@@ -314,9 +314,23 @@ function MessageBubble({ m }: { m: EmailMessage }) {
 function HtmlBody({ html }: { html: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(80);
-  const doc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'none'"><base target="_blank"><style>body{margin:0;padding:8px;font:14px/1.5 system-ui,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>${html}`;
+  // Remote images/CSS are blocked until the user opts in: they act as read receipts and leak the viewer's IP.
+  const [loadRemote, setLoadRemote] = useState(false);
+  const hasRemote = /\b(src|background)\s*=\s*["']?https?:|url\(\s*["']?https?:/i.test(html);
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: cid:${loadRemote ? " https: http:" : ""}`;
+  const doc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{margin:0;padding:8px;font:14px/1.5 system-ui,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>${html}`;
   return (
+    <>
+    {hasRemote && !loadRemote && (
+      <p className="mb-2 flex items-center gap-2 rounded-md bg-muted p-2 text-xs text-muted-foreground">
+        Remote images are hidden to protect your privacy.
+        <button type="button" className="font-medium text-foreground underline" onClick={() => setLoadRemote(true)}>
+          Load images
+        </button>
+      </p>
+    )}
     <iframe
+      key={String(loadRemote)}
       ref={ref}
       title="Email content"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
@@ -325,5 +339,6 @@ function HtmlBody({ html }: { html: string }) {
       className="w-full rounded-md bg-white"
       style={{ height }}
     />
+    </>
   );
 }

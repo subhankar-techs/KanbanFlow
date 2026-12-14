@@ -11,6 +11,8 @@ const RATE_LIMITS: Record<string, RateLimitConfig> = {
   upload: { limit: 5, windowMs: 60 * 1000 },
   ai: { limit: 10, windowMs: 60 * 1000 },
   general: { limit: 60, windowMs: 60 * 1000 },
+  // Per-user: testing unsaved mailbox credentials is a password-guessing oracle.
+  mailTest: { limit: 10, windowMs: 15 * 60 * 1000 },
 };
 
 function getRouteCategory(pathname: string): keyof typeof RATE_LIMITS {

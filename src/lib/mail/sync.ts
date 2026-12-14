@@ -14,20 +14,31 @@ function addresses(a: AddressObject | AddressObject[] | undefined): string[] {
   return list.flatMap((o) => o.value.map((v) => v.address?.toLowerCase()).filter((v): v is string => !!v));
 }
 
-async function findThreadId(account: AccountRow, refs: string[], from: string, subject: string): Promise<string | null> {
+/** True when the receiving server recorded an SPF/DKIM/DMARC failure for this message. */
+function failedAuth(authResults: unknown): boolean {
+  const lines = Array.isArray(authResults) ? authResults : [authResults];
+  return lines.some((l) => typeof l === "string" && /\b(spf|dkim|dmarc)=fail\b/i.test(l));
+}
+
+async function findThreadId(account: AccountRow, refs: string[], from: string, subject: string, spoofSuspect: boolean): Promise<string | null> {
   const db = adminDb();
   if (refs.length) {
+    // A reference only joins a thread if the sender took part in the referenced message,
+    // otherwise anyone who learns a Message-ID could inject into the conversation.
     const { data } = await db
       .from("email_messages")
-      .select("thread_id")
+      .select("thread_id, from_email, to_emails, cc_emails")
       .eq("account_id", account.id)
-      .in("message_id", refs.slice(-50))
-      .limit(1);
-    if (data?.[0]) return data[0].thread_id;
+      .in("message_id", refs.slice(-50));
+    const hit = data?.find((m) =>
+      [m.from_email, ...(m.to_emails ?? []), ...(m.cc_emails ?? [])].some((a: string) => a?.toLowerCase() === from),
+    );
+    if (hit) return hit.thread_id;
   }
   // Fallback for clients that drop In-Reply-To/References: same contact AND same base subject.
+  // Skipped when sender authentication failed, since From alone is trivially forged.
   const base = normalizeSubject(subject);
-  if (!base) return null;
+  if (!base || spoofSuspect) return null;
   const { data } = await db
     .from("email_threads")
     .select("id, subject")
@@ -57,7 +68,8 @@ async function storeMessage(account: AccountRow, uid: number, uidValidity: strin
     ? parsed.text ?? (html ? htmlToText(html) : "")
     : `[Message larger than ${MAX_INCOMING_BYTES / 1024 / 1024} MB — open it in Zoho Mail]`;
 
-  let threadId = await findThreadId(account, [...references, ...(inReplyTo ? [inReplyTo] : [])], from, subject);
+  const spoofSuspect = failedAuth(parsed?.headers.get("authentication-results"));
+  let threadId = await findThreadId(account, [...references, ...(inReplyTo ? [inReplyTo] : [])], from, subject, spoofSuspect);
   if (!threadId) {
     const { data, error } = await db
       .from("email_threads")

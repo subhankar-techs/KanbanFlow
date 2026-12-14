@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/supabase/admin";
 import { currentUser, fail } from "@/lib/mail/api";
 import { configFromRow, testImap, testSmtp, type AccountRow } from "@/lib/mail/connections";
 import { connectionTestSchema, firstIssue } from "@/lib/mail/validation";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const savedSchema = z.object({ accountId: z.string().uuid(), target: z.enum(["smtp", "imap"]) });
 
@@ -29,6 +30,9 @@ export async function POST(req: Request) {
       .eq("id", row.id);
     return NextResponse.json(result);
   }
+
+  const limit = checkRateLimit(user.id, "mailTest");
+  if (!limit.allowed) return fail(429, `Too many connection tests. Try again in ${limit.retryAfterSec} seconds.`);
 
   const parsed = connectionTestSchema.safeParse(body);
   if (!parsed.success) return fail(400, firstIssue(parsed.error));
