@@ -17,6 +17,7 @@ import {
   BarChart3,
   CheckCircle2,
   Star,
+  CalendarDays,
 } from "lucide-react";
 
 const features = [
@@ -211,6 +212,18 @@ export default function LandingPage() {
                   </Button>
                 </Link>
               </>
+            )}
+            {process.env.NEXT_PUBLIC_CAL_LINK && (
+              <a
+                href={`https://cal.com/${process.env.NEXT_PUBLIC_CAL_LINK}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="outline" size="lg" className="h-12 px-8 text-base">
+                  <CalendarDays className="mr-2 h-4 w-4" />
+                  Book a Meeting
+                </Button>
+              </a>
             )}
           </div>
 
