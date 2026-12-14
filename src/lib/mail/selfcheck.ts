@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { decrypt, encrypt } from "./crypto";
-import { htmlToText, newMessageId, normalizeSubject, parseMessageIds, replyHeaders, replySubject, sanitizeEmailHtml } from "./message";
+import { htmlToText, newMessageId, normalizeSubject, parseMessageIds, replyHeaders, replySubject, sanitizeEmailHtml, senderVerified } from "./message";
 import { accountCreateSchema, sendSchema } from "./validation";
 
 process.env.EMAIL_ENCRYPTION_KEY ??= randomBytes(32).toString("base64"); // crypto reads the key lazily
@@ -23,6 +23,14 @@ assert.ok(!/script|onclick|onerror|javascript:|iframe/i.test(clean), clean);
 assert.ok(clean.includes(`src="https://a/b.png"`));
 assert.equal(htmlToText("<p>Hello</p><p>World &amp; co</p>"), "Hello\nWorld & co");
 assert.equal(htmlToText("&#39;a&#x27; &lt;b&gt; &unknown;"), "'a' <b> &unknown;");
+
+// sender authentication (fail closed, topmost header only)
+assert.equal(senderVerified(undefined), false);
+assert.equal(senderVerified("mx.zohomail.com; spf=pass; dkim=none; dmarc=pass"), true);
+assert.equal(senderVerified("mx.zohomail.com; spf=softfail; dmarc=none"), false);
+assert.equal(senderVerified("mx.zohomail.com; spf=none; dkim=none"), false);
+assert.equal(senderVerified(["mx.zohomail.com; dmarc=fail", "evil; dmarc=pass"]), false);
+assert.equal(senderVerified(["mx.zohomail.com; dkim=pass", "evil; dmarc=fail"]), true);
 
 // threading helpers
 assert.equal(normalizeSubject("Re: FWD: re[2]: Project update"), "project update");

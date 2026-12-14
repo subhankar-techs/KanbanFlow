@@ -1,5 +1,16 @@
 import sanitizeHtml from "sanitize-html";
 
+/**
+ * Fail-closed sender check. Only the topmost Authentication-Results header counts: it is added by our
+ * receiving server, while lower ones can be forged by the sender. Needs a pass and no failure/error.
+ */
+export function senderVerified(authResults: unknown): boolean {
+  const top = Array.isArray(authResults) ? authResults[0] : authResults;
+  if (typeof top !== "string") return false;
+  if (/\b(spf|dkim|dmarc)=(fail|softfail|permerror|temperror)\b/i.test(top)) return false;
+  return /\b(dmarc|dkim|spf)=pass\b/i.test(top);
+}
+
 /** Safe subset of email HTML: no scripts, iframes, forms, event handlers or javascript: URLs. */
 export function sanitizeEmailHtml(html: string): string {
   return sanitizeHtml(html, {

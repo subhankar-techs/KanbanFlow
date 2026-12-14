@@ -2,7 +2,7 @@ import type { ImapFlow, MailboxObject } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import { adminDb } from "@/lib/supabase/admin";
 import type { AccountRow } from "./connections";
-import { htmlToText, normalizeSubject, parseMessageIds, sanitizeEmailHtml } from "./message";
+import { htmlToText, normalizeSubject, parseMessageIds, sanitizeEmailHtml, senderVerified } from "./message";
 import { MAX_INCOMING_BYTES } from "./validation";
 
 export const FOLDER = "INBOX";
@@ -14,13 +14,9 @@ function addresses(a: AddressObject | AddressObject[] | undefined): string[] {
   return list.flatMap((o) => o.value.map((v) => v.address?.toLowerCase()).filter((v): v is string => !!v));
 }
 
-/** True when the receiving server recorded an SPF/DKIM/DMARC failure for this message. */
-function failedAuth(authResults: unknown): boolean {
-  const lines = Array.isArray(authResults) ? authResults : [authResults];
-  return lines.some((l) => typeof l === "string" && /\b(spf|dkim|dmarc)=fail\b/i.test(l));
-}
-
-async function findThreadId(account: AccountRow, refs: string[], from: string, subject: string, spoofSuspect: boolean): Promise<string | null> {
+async function findThreadId(account: AccountRow, refs: string[], from: string, subject: string, senderOk: boolean): Promise<string | null> {
+  // Both matching paths trust the From address, so an unverified sender always starts a new thread.
+  if (!senderOk) return null;
   const db = adminDb();
   if (refs.length) {
     // A reference only joins a thread if the sender took part in the referenced message,
@@ -36,9 +32,8 @@ async function findThreadId(account: AccountRow, refs: string[], from: string, s
     if (hit) return hit.thread_id;
   }
   // Fallback for clients that drop In-Reply-To/References: same contact AND same base subject.
-  // Skipped when sender authentication failed, since From alone is trivially forged.
   const base = normalizeSubject(subject);
-  if (!base || spoofSuspect) return null;
+  if (!base) return null;
   const { data } = await db
     .from("email_threads")
     .select("id, subject")
@@ -68,8 +63,8 @@ async function storeMessage(account: AccountRow, uid: number, uidValidity: strin
     ? parsed.text ?? (html ? htmlToText(html) : "")
     : `[Message larger than ${MAX_INCOMING_BYTES / 1024 / 1024} MB — open it in Zoho Mail]`;
 
-  const spoofSuspect = failedAuth(parsed?.headers.get("authentication-results"));
-  let threadId = await findThreadId(account, [...references, ...(inReplyTo ? [inReplyTo] : [])], from, subject, spoofSuspect);
+  const senderOk = senderVerified(parsed?.headers.get("authentication-results"));
+  let threadId = await findThreadId(account, [...references, ...(inReplyTo ? [inReplyTo] : [])], from, subject, senderOk);
   if (!threadId) {
     const { data, error } = await db
       .from("email_threads")
