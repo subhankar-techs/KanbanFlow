@@ -30,7 +30,9 @@ assert.equal(senderVerified("mx.zohomail.com; spf=pass; dkim=none; dmarc=pass"),
 assert.equal(senderVerified("mx.zohomail.com; spf=softfail; dmarc=none"), false);
 assert.equal(senderVerified("mx.zohomail.com; spf=none; dkim=none"), false);
 assert.equal(senderVerified(["mx.zohomail.com; dmarc=fail", "evil; dmarc=pass"]), false);
-assert.equal(senderVerified(["mx.zohomail.com; dkim=pass", "evil; dmarc=fail"]), true);
+assert.equal(senderVerified(["mx.zohomail.com; dmarc=pass", "evil; dmarc=fail"]), true);
+assert.equal(senderVerified("mx.zohomail.com; spf=pass; dmarc=none"), false); // unaligned
+assert.equal(senderVerified("mx.zohomail.com; dkim=pass header.d=evil.com; dmarc=none"), false);
 
 // threading helpers
 assert.equal(normalizeSubject("Re: FWD: re[2]: Project update"), "project update");
