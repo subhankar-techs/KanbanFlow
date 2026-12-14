@@ -8,7 +8,14 @@ export function senderVerified(authResults: unknown): boolean {
   const top = Array.isArray(authResults) ? authResults[0] : authResults;
   if (typeof top !== "string") return false;
   // Only DMARC proves SPF/DKIM aligns with the From domain; a bare spf/dkim pass may be for the attacker's own domain.
-  return /\bdmarc=pass\b/i.test(top);
+  // Parse per result (comments stripped, method token at segment start) so sender-controlled values such as
+  // header.from=... or "(... dmarc=pass)" cannot fake it. Exactly one dmarc result, and it must be pass.
+  const dmarc = top
+    .replace(/\([^)]*\)/g, "")
+    .split(";")
+    .map((s) => /^\s*dmarc\s*=\s*(\w+)/i.exec(s)?.[1]?.toLowerCase())
+    .filter(Boolean);
+  return dmarc.length === 1 && dmarc[0] === "pass";
 }
 
 /** Safe subset of email HTML: no scripts, iframes, forms, event handlers or javascript: URLs. */

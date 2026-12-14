@@ -33,6 +33,11 @@ assert.equal(senderVerified(["mx.zohomail.com; dmarc=fail", "evil; dmarc=pass"])
 assert.equal(senderVerified(["mx.zohomail.com; dmarc=pass", "evil; dmarc=fail"]), true);
 assert.equal(senderVerified("mx.zohomail.com; spf=pass; dmarc=none"), false); // unaligned
 assert.equal(senderVerified("mx.zohomail.com; dkim=pass header.d=evil.com; dmarc=none"), false);
+// parser differential: dmarc=pass smuggled into values/comments must not count
+assert.equal(senderVerified("mx.zohomail.com; spf=pass smtp.mailfrom=dmarc=pass.evil.com; dmarc=fail header.from=x.com"), false);
+assert.equal(senderVerified("mx.zohomail.com; spf=pass (sender; dmarc=pass) ; dmarc=fail"), false);
+assert.equal(senderVerified("mx.zohomail.com; dmarc=pass; dmarc=fail"), false);
+assert.equal(senderVerified("mx.zohomail.com;\r\n\tspf=pass smtp.mailfrom=a@x.com;\r\n\tdmarc=pass (p=reject) header.from=x.com"), true);
 
 // threading helpers
 assert.equal(normalizeSubject("Re: FWD: re[2]: Project update"), "project update");
