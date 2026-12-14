@@ -2,13 +2,24 @@ import sanitizeHtml from "sanitize-html";
 
 /**
  * Fail-closed sender check. Only the topmost Authentication-Results header counts: it is added by our
- * receiving server, while lower ones can be forged by the sender. Needs a pass and no failure/error.
+ * receiving server, while lower ones can be forged by the sender. Needs dmarc=pass.
  */
 export function senderVerified(authResults: unknown): boolean {
   const top = Array.isArray(authResults) ? authResults[0] : authResults;
   if (typeof top !== "string") return false;
-  if (/\b(spf|dkim|dmarc)=(fail|softfail|permerror|temperror)\b/i.test(top)) return false;
-  return /\b(dmarc|dkim|spf)=pass\b/i.test(top);
+  // Only DMARC proves SPF/DKIM aligns with the From domain; a bare spf/dkim pass may be for the attacker's own domain.
+  // Parse per result (comments stripped, method token at segment start) so sender-controlled values such as
+  // header.from=... or "(... dmarc=pass)" cannot fake it. Exactly one dmarc result, and it must be pass.
+  // Quoted strings/escapes could hide a ';' from the split: fail closed rather than tokenize them.
+  if (/["\\]/.test(top)) return false;
+  let body = top;
+  while (/\([^()]*\)/.test(body)) body = body.replace(/\([^()]*\)/g, ""); // nested comments, innermost first
+  if (/[()]/.test(body)) return false; // unbalanced
+  const dmarc = body
+    .split(";")
+    .map((s) => /^\s*dmarc\s*=\s*(\w+)/i.exec(s)?.[1]?.toLowerCase())
+    .filter(Boolean);
+  return dmarc.length === 1 && dmarc[0] === "pass";
 }
 
 /** Safe subset of email HTML: no scripts, iframes, forms, event handlers or javascript: URLs. */
