@@ -72,12 +72,54 @@ const stats = [
   { value: "256-bit", label: "Encryption" },
 ];
 
+/**
+ * CrossX OS affiliate links land here as /?ref=CODE. Keep the first valid code
+ * for 30 days and pass it, with a per-visit id, to Cal.com as booking metadata;
+ * CrossX's Cal.com webhook credits the client from it.
+ */
+const REF_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
+const REF_TTL = 30 * 864e5;
+
+function referralCalLink(base: string): string {
+  let rec: { c: string; f: number } | null = null;
+  try {
+    rec = JSON.parse(localStorage.getItem("cx_ref") ?? "null");
+  } catch {}
+  if (!rec || !REF_RE.test(rec.c) || !(Date.now() - rec.f < REF_TTL)) rec = null;
+  const param = (new URLSearchParams(location.search).get("ref") ?? "").trim().toUpperCase();
+  if (!rec && REF_RE.test(param)) {
+    rec = { c: param, f: Date.now() };
+    try {
+      localStorage.setItem("cx_ref", JSON.stringify(rec));
+    } catch {}
+  }
+  if (!rec) {
+    try {
+      localStorage.removeItem("cx_ref");
+    } catch {}
+    return base;
+  }
+  let sid = sessionStorage.getItem("cx_sid");
+  if (!sid) {
+    sid = crypto.randomUUID();
+    sessionStorage.setItem("cx_sid", sid);
+  }
+  const url = new URL(base);
+  url.searchParams.set("metadata[ref]", rec.c);
+  url.searchParams.set("metadata[sid]", sid);
+  return url.toString();
+}
+
+const CAL_LINK = `https://cal.com/${process.env.NEXT_PUBLIC_CAL_LINK}`;
+
 export default function LandingPage() {
   const [mounted, setMounted] = useState(false);
+  const [calHref, setCalHref] = useState(CAL_LINK);
   const { user: isSignedIn } = useAuth();
 
   useEffect(() => {
     setMounted(true);
+    setCalHref(referralCalLink(CAL_LINK));
   }, []);
 
   return (
@@ -215,7 +257,7 @@ export default function LandingPage() {
             )}
             {process.env.NEXT_PUBLIC_CAL_LINK && (
               <a
-                href={`https://cal.com/${process.env.NEXT_PUBLIC_CAL_LINK}`}
+                href={calHref}
                 target="_blank"
                 rel="noopener noreferrer"
               >
