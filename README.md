@@ -102,3 +102,16 @@ KanbanFlow/
     ├── types/           # TypeScript types (index.ts) and Database schema mappings (database.ts)
     └── utils/           # Common utilities and helper functions
 ```
+
+## Email (Zoho SMTP + IMAP)
+
+1. Run `supabase/email.sql` once in the Supabase SQL editor.
+2. Add to `.env.local` (server-only, never `NEXT_PUBLIC_`):
+   `EMAIL_ENCRYPTION_KEY=` — generate with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+   Changing this key makes stored mailbox passwords unreadable.
+3. Start the app (`npm run dev`) **and** the mail worker (`npm run worker:mail`) in a second terminal.
+   The web app only queues mail; the worker does the SMTP sending and keeps IMAP IDLE connections open.
+4. Open **Email Settings** (`/email/settings`), add a Zoho mailbox (pick your data centre; enable IMAP in Zoho;
+   use an app-specific password if 2FA is on), then use **Email** (`/email`).
+
+Logic self-check: `npx tsx src/lib/mail/selfcheck.ts`.

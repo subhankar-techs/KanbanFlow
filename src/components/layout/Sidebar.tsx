@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Mail,
+  Settings,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -32,6 +34,8 @@ const NAV_LINKS = [
     href: ROUTES.DASHBOARD,
     icon: LayoutDashboard,
   },
+  { label: "Email", href: ROUTES.EMAIL, icon: Mail },
+  { label: "Email Settings", href: ROUTES.EMAIL_SETTINGS, icon: Settings },
 ] as const;
 
 /* ---------- Sidebar content (shared between desktop + mobile) ---------- */
@@ -65,7 +69,7 @@ function SidebarContent({ collapsed }: { collapsed: boolean }) {
       {/* ---- Navigation ---- */}
       <nav className="flex-1 space-y-1 px-3 py-4">
         {NAV_LINKS.map((link) => {
-          const active = pathname === link.href || pathname.startsWith(link.href + "/");
+          const active = pathname === link.href || (link.href !== ROUTES.EMAIL && pathname.startsWith(link.href + "/"));
           const LinkIcon = link.icon;
 
           const linkContent = (

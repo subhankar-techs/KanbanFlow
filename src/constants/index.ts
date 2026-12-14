@@ -73,6 +73,8 @@ export const ROUTES = {
   LOGIN: "/sign-in",
   SIGNUP: "/sign-up",
   DASHBOARD: "/dashboard",
+  EMAIL: "/email",
+  EMAIL_SETTINGS: "/email/settings",
   BOARD: (id: string) => `/board/${id}`,
 } as const;
 
