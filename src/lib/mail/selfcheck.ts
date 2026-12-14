@@ -37,6 +37,10 @@ assert.equal(senderVerified("mx.zohomail.com; dkim=pass header.d=evil.com; dmarc
 assert.equal(senderVerified("mx.zohomail.com; spf=pass smtp.mailfrom=dmarc=pass.evil.com; dmarc=fail header.from=x.com"), false);
 assert.equal(senderVerified("mx.zohomail.com; spf=pass (sender; dmarc=pass) ; dmarc=fail"), false);
 assert.equal(senderVerified("mx.zohomail.com; dmarc=pass; dmarc=fail"), false);
+assert.equal(senderVerified("mx.zohomail.com; spf=pass (a (b) ; dmarc=pass)"), false); // nested comment
+assert.equal(senderVerified(`mx.zohomail.com; spf=pass smtp.mailfrom="x;dmarc=pass"@evil.com`), false); // quoted
+assert.equal(senderVerified("mx.zohomail.com; spf=pass (unbalanced ; dmarc=pass"), false);
+assert.equal(senderVerified("mx.zohomail.com; dmarc=pass (p=reject (nested) dis=none) header.from=x.com"), true);
 assert.equal(senderVerified("mx.zohomail.com;\r\n\tspf=pass smtp.mailfrom=a@x.com;\r\n\tdmarc=pass (p=reject) header.from=x.com"), true);
 
 // threading helpers

@@ -10,8 +10,12 @@ export function senderVerified(authResults: unknown): boolean {
   // Only DMARC proves SPF/DKIM aligns with the From domain; a bare spf/dkim pass may be for the attacker's own domain.
   // Parse per result (comments stripped, method token at segment start) so sender-controlled values such as
   // header.from=... or "(... dmarc=pass)" cannot fake it. Exactly one dmarc result, and it must be pass.
-  const dmarc = top
-    .replace(/\([^)]*\)/g, "")
+  // Quoted strings/escapes could hide a ';' from the split: fail closed rather than tokenize them.
+  if (/["\\]/.test(top)) return false;
+  let body = top;
+  while (/\([^()]*\)/.test(body)) body = body.replace(/\([^()]*\)/g, ""); // nested comments, innermost first
+  if (/[()]/.test(body)) return false; // unbalanced
+  const dmarc = body
     .split(";")
     .map((s) => /^\s*dmarc\s*=\s*(\w+)/i.exec(s)?.[1]?.toLowerCase())
     .filter(Boolean);
